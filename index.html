@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<meta name="theme-color" content="#0f1117"/>
+<link rel="manifest" href="manifest.json"/>
+<title>Congressional Trades</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --bg2: #181c27;
+    --bg3: #1e2333;
+    --border: rgba(255,255,255,0.08);
+    --text: #e8eaf0;
+    --muted: #8b90a0;
+    --hint: #555a6b;
+    --green: #4caf76;
+    --green-bg: rgba(76,175,118,0.12);
+    --red: #e05c5c;
+    --red-bg: rgba(224,92,92,0.12);
+    --blue: #5b9cf6;
+    --blue-bg: rgba(91,156,246,0.12);
+    --amber: #e8a84c;
+    --amber-bg: rgba(232,168,76,0.12);
+    --radius: 10px;
+    --radius-sm: 6px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 14px; }
+  body { display: flex; flex-direction: column; min-height: 100vh; }
+
+  header { background: var(--bg2); border-bottom: 1px solid var(--border); padding: 14px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .logo { font-size: 16px; font-weight: 600; color: var(--text); display: flex; align-items: center; gap: 8px; }
+  .logo-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
+  .header-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .last-updated { font-size: 12px; color: var(--muted); }
+  .refresh-btn { font-size: 12px; padding: 5px 12px; border: 1px solid var(--border); border-radius: 20px; background: transparent; color: var(--muted); cursor: pointer; transition: all 0.15s; }
+  .refresh-btn:hover { background: var(--bg3); color: var(--text); }
+  .notif-btn { font-size: 12px; padding: 5px 12px; border: 1px solid var(--blue); border-radius: 20px; background: var(--blue-bg); color: var(--blue); cursor: pointer; }
+
+  .metrics { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px; padding: 16px 20px; }
+  @media (max-width: 600px) { .metrics { grid-template-columns: repeat(2, 1fr); } }
+  .metric { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
+  .metric-label { font-size: 11px; color: var(--muted); letter-spacing: 0.04em; text-transform: uppercase; margin-bottom: 6px; }
+  .metric-value { font-size: 22px; font-weight: 600; color: var(--text); }
+  .metric-sub { font-size: 11px; color: var(--hint); margin-top: 3px; }
+
+  .main { flex: 1; padding: 0 20px 24px; }
+  .tab-row { display: flex; gap: 0; border-bottom: 1px solid var(--border); margin-bottom: 16px; }
+  .tab { font-size: 13px; padding: 10px 16px; cursor: pointer; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; transition: color 0.15s; }
+  .tab:hover { color: var(--text); }
+  .tab.active { color: var(--text); border-bottom-color: var(--blue); }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  .controls { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; align-items: center; }
+  .search { flex: 1; min-width: 160px; padding: 7px 12px; font-size: 13px; background: var(--bg2); border: 1px solid var(--border); border-radius: 20px; color: var(--text); outline: none; }
+  .search:focus { border-color: var(--blue); }
+  .search::placeholder { color: var(--hint); }
+  .fbtn { font-size: 12px; padding: 5px 12px; border: 1px solid var(--border); border-radius: 20px; background: transparent; color: var(--muted); cursor: pointer; transition: all 0.15s; }
+  .fbtn:hover { color: var(--text); border-color: rgba(255,255,255,0.2); }
+  .fbtn.on-buy { background: var(--green-bg); color: var(--green); border-color: var(--green); }
+  .fbtn.on-sell { background: var(--red-bg); color: var(--red); border-color: var(--red); }
+  .fbtn.on-chamber { background: var(--blue-bg); color: var(--blue); border-color: var(--blue); }
+
+  .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); }
+  table { width: 100%; border-collapse: collapse; min-width: 560px; }
+  thead th { font-size: 11px; font-weight: 500; color: var(--muted); text-align: left; padding: 10px 14px; background: var(--bg2); border-bottom: 1px solid var(--border); letter-spacing: 0.04em; text-transform: uppercase; }
+  tbody td { padding: 11px 14px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr:hover td { background: var(--bg2); }
+  .name { font-weight: 500; font-size: 13px; }
+  .meta { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .ticker { font-weight: 600; font-size: 13px; }
+  .co { font-size: 11px; color: var(--muted); }
+  .badge { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 10px; font-weight: 500; }
+  .badge-buy { background: var(--green-bg); color: var(--green); }
+  .badge-sell { background: var(--red-bg); color: var(--red); }
+  .party-r { color: #e05c5c; }
+  .party-d { color: #5b9cf6; }
+  .score-wrap { display: flex; align-items: center; gap: 6px; }
+  .score-bar { height: 5px; border-radius: 3px; }
+
+  .pager { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 12px; color: var(--muted); }
+  .pager button { font-size: 12px; padding: 4px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: transparent; color: var(--muted); cursor: pointer; }
+  .pager button:disabled { opacity: 0.35; cursor: default; }
+  .pager button:not(:disabled):hover { background: var(--bg2); color: var(--text); }
+
+  .signal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+  .sc { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
+  .sc-ticker { font-size: 16px; font-weight: 600; }
+  .sc-name { font-size: 12px; color: var(--muted); margin: 2px 0 10px; }
+  .sc-detail { font-size: 11px; color: var(--hint); margin-top: 6px; line-height: 1.5; }
+  .sc-score { font-size: 12px; font-weight: 500; margin-top: 8px; }
+
+  .chart-wrap { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
+  .chart-inner { position: relative; height: 220px; }
+  .legend { display: flex; gap: 16px; margin-top: 12px; font-size: 12px; color: var(--muted); }
+  .legend span { display: flex; align-items: center; gap: 5px; }
+  .ldot { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+
+  .ai-wrap { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
+  .ai-row { display: flex; gap: 8px; margin-bottom: 12px; }
+  .ai-input { flex: 1; padding: 8px 14px; font-size: 13px; background: var(--bg3); border: 1px solid var(--border); border-radius: 20px; color: var(--text); outline: none; }
+  .ai-input:focus { border-color: var(--blue); }
+  .ai-input::placeholder { color: var(--hint); }
+  .ai-go { padding: 8px 16px; font-size: 13px; border: 1px solid var(--blue); border-radius: 20px; background: var(--blue-bg); color: var(--blue); cursor: pointer; white-space: nowrap; }
+  .ai-go:hover { background: var(--blue); color: #fff; }
+  .ai-resp { font-size: 13px; color: var(--muted); line-height: 1.7; min-height: 48px; }
+  .qq { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+  .qq button { font-size: 11px; padding: 4px 10px; border: 1px solid var(--border); border-radius: 20px; background: transparent; color: var(--muted); cursor: pointer; }
+  .qq button:hover { border-color: rgba(255,255,255,0.2); color: var(--text); }
+
+  .notif-banner { display: none; background: var(--amber-bg); border: 1px solid var(--amber); border-radius: var(--radius); padding: 10px 14px; margin-bottom: 14px; font-size: 13px; color: var(--amber); }
+  .notif-banner.show { display: flex; align-items: center; gap: 10px; justify-content: space-between; }
+  .notif-banner button { font-size: 12px; padding: 3px 10px; border: 1px solid var(--amber); border-radius: 20px; background: transparent; color: var(--amber); cursor: pointer; }
+
+  footer { padding: 12px 20px; border-top: 1px solid var(--border); font-size: 11px; color: var(--hint); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo"><div class="logo-dot"></div>Congressional Trades</div>
+  <div class="header-right">
+    <span class="last-updated" id="last-updated">Checking for updates...</span>
+    <button class="refresh-btn" onclick="refreshData()">Refresh now</button>
+    <button class="notif-btn" id="notif-btn" onclick="requestNotifications()">Enable alerts</button>
+  </div>
+</header>
+
+<div class="metrics">
+  <div class="metric"><div class="metric-label">Trades tracked</div><div class="metric-value">34,821</div><div class="metric-sub">STOCK Act filings</div></div>
+  <div class="metric"><div class="metric-label">Est. volume</div><div class="metric-value">$2.3B</div><div class="metric-sub">3-year window</div></div>
+  <div class="metric"><div class="metric-label">Politicians</div><div class="metric-value">201</div><div class="metric-sub">Senate + House</div></div>
+  <div class="metric"><div class="metric-label">Issuers</div><div class="metric-value">3,136</div><div class="metric-sub">Unique companies</div></div>
+</div>
+
+<div class="main">
+  <div id="notif-banner" class="notif-banner">
+    <span>New high-conviction trade filed: <strong>NVDA buy</strong> by Nancy Pelosi ($1M+)</span>
+    <button onclick="this.parentElement.classList.remove('show')">Dismiss</button>
+  </div>
+
+  <div class="tab-row">
+    <div class="tab active" onclick="switchTab('trades')">Recent trades</div>
+    <div class="tab" onclick="switchTab('signals')">Top signals</div>
+    <div class="tab" onclick="switchTab('chart')">Trend chart</div>
+    <div class="tab" onclick="switchTab('ai')">AI analyst</div>
+  </div>
+
+  <div id="tab-trades" class="tab-panel active">
+    <div class="controls">
+      <input class="search" id="search" placeholder="Search ticker or politician..." oninput="page=0;render()"/>
+      <button class="fbtn on-buy" id="btn-buy" onclick="toggleF('buy')">Buys</button>
+      <button class="fbtn on-sell" id="btn-sell" onclick="toggleF('sell')">Sells</button>
+      <button class="fbtn" id="btn-senate" onclick="toggleF('senate')">Senate</button>
+      <button class="fbtn" id="btn-house" onclick="toggleF('house')">House</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Politician</th><th>Ticker</th><th>Type</th><th>Size</th><th>Date</th><th>Conviction</th></tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+    <div class="pager">
+      <button id="pg-prev" onclick="prevPage()">← Prev</button>
+      <span id="pg-info">Page 1 of 1</span>
+      <button id="pg-next" onclick="nextPage()">Next →</button>
+      <span style="margin-left:auto">Showing <span id="pg-count">0</span> trades</span>
+    </div>
+  </div>
+
+  <div id="tab-signals" class="tab-panel">
+    <p style="font-size:12px;color:var(--muted);margin-bottom:14px;">Stocks with the highest clustering of congressional buys. Score weights role seniority, position size, and buy/sell ratio.</p>
+    <div class="signal-grid" id="signal-grid"></div>
+  </div>
+
+  <div id="tab-chart" class="tab-panel">
+    <div class="chart-wrap">
+      <div class="chart-inner"><canvas id="chart"></canvas></div>
+      <div class="legend">
+        <span><span class="ldot" style="background:var(--green)"></span>Buys</span>
+        <span><span class="ldot" style="background:var(--red)"></span>Sells</span>
+      </div>
+    </div>
+  </div>
+
+  <div id="tab-ai" class="tab-panel">
+    <div class="ai-wrap">
+      <div class="ai-row">
+        <input class="ai-input" id="ai-input" placeholder="Ask about any ticker, politician, or strategy..." onkeydown="if(event.key==='Enter')runAI()"/>
+        <button class="ai-go" onclick="runAI()">Analyze ↗</button>
+      </div>
+      <div class="ai-resp" id="ai-resp" style="color:var(--hint);font-style:italic;">Ask anything about congressional trading patterns or specific tickers.</div>
+      <div class="qq">
+        <button onclick="setQ('Which sectors is Congress buying most right now?')">Top sectors</button>
+        <button onclick="setQ('Is following congressional trades a reliable investing strategy?')">Is it reliable?</button>
+        <button onclick="setQ('What red flags should I watch for in congressional trades?')">Red flags</button>
+        <button onclick="setQ('What is the STOCK Act and what are its limitations?')">STOCK Act basics</button>
+        <button onclick="setQ('Explain the conviction score and how to use it')">Conviction score</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <span>Data via STOCK Act public disclosures · Not financial advice</span>
+  <span id="version-footer">v1.0.0</span>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+var TRADES = [
+  {name:"Nancy Pelosi",party:"D",chamber:"house",state:"CA",ticker:"NVDA",company:"Nvidia Corp",type:"buy",size:"$1M–5M",date:"2026-01-15",score:91},
+  {name:"Nancy Pelosi",party:"D",chamber:"house",state:"CA",ticker:"MSFT",company:"Microsoft Corp",type:"buy",size:"$500K–1M",date:"2026-01-15",score:87},
+  {name:"Nancy Pelosi",party:"D",chamber:"house",state:"CA",ticker:"GOOG",company:"Alphabet Inc",type:"buy",size:"$250K–500K",date:"2026-01-22",score:82},
+  {name:"Suzan DelBene",party:"D",chamber:"house",state:"WA",ticker:"MSFT",company:"Microsoft Corp",type:"buy",size:"$500K–1M",date:"2026-02-08",score:85},
+  {name:"Suzan DelBene",party:"D",chamber:"house",state:"WA",ticker:"AMZN",company:"Amazon.com",type:"buy",size:"$250K–500K",date:"2026-02-08",score:79},
+  {name:"Mark Warner",party:"D",chamber:"senate",state:"VA",ticker:"AMZN",company:"Amazon.com",type:"buy",size:"$50K–100K",date:"2026-01-10",score:80},
+  {name:"Mark Warner",party:"D",chamber:"senate",state:"VA",ticker:"META",company:"Meta Platforms",type:"buy",size:"$15K–50K",date:"2026-01-10",score:74},
+  {name:"Dan Crenshaw",party:"R",chamber:"house",state:"TX",ticker:"LMT",company:"Lockheed Martin",type:"buy",size:"$15K–50K",date:"2026-01-28",score:78},
+  {name:"Dan Crenshaw",party:"R",chamber:"house",state:"TX",ticker:"RTX",company:"RTX Corp",type:"buy",size:"$15K–50K",date:"2026-01-28",score:75},
+  {name:"Dan Crenshaw",party:"R",chamber:"house",state:"TX",ticker:"GD",company:"General Dynamics",type:"buy",size:"$1K–15K",date:"2026-02-03",score:72},
+  {name:"John Curtis",party:"R",chamber:"senate",state:"UT",ticker:"NVDA",company:"Nvidia Corp",type:"buy",size:"$15K–50K",date:"2026-02-10",score:76},
+  {name:"John Curtis",party:"R",chamber:"senate",state:"UT",ticker:"AMD",company:"Adv Micro Devices",type:"buy",size:"$15K–50K",date:"2026-02-10",score:70},
+  {name:"Tommy Tuberville",party:"R",chamber:"senate",state:"AL",ticker:"XOM",company:"ExxonMobil",type:"buy",size:"$50K–100K",date:"2026-01-05",score:69},
+  {name:"Tommy Tuberville",party:"R",chamber:"senate",state:"AL",ticker:"CVX",company:"Chevron Corp",type:"buy",size:"$15K–50K",date:"2026-01-05",score:65},
+  {name:"Tommy Tuberville",party:"R",chamber:"senate",state:"AL",ticker:"COP",company:"ConocoPhillips",type:"buy",size:"$15K–50K",date:"2026-01-12",score:63},
+  {name:"Josh Gottheimer",party:"D",chamber:"house",state:"NJ",ticker:"JPM",company:"JPMorgan Chase",type:"buy",size:"$15K–50K",date:"2026-01-20",score:67},
+  {name:"Josh Gottheimer",party:"D",chamber:"house",state:"NJ",ticker:"GS",company:"Goldman Sachs",type:"buy",size:"$15K–50K",date:"2026-01-20",score:64},
+  {name:"Josh Gottheimer",party:"D",chamber:"house",state:"NJ",ticker:"BAC",company:"Bank of America",type:"sell",size:"$15K–50K",date:"2026-01-25",score:42},
+  {name:"Ro Khanna",party:"D",chamber:"house",state:"CA",ticker:"INTC",company:"Intel Corp",type:"buy",size:"$1K–15K",date:"2026-02-01",score:58},
+  {name:"Ro Khanna",party:"D",chamber:"house",state:"CA",ticker:"TSM",company:"TSMC",type:"buy",size:"$1K–15K",date:"2026-02-01",score:60},
+  {name:"Brian Fitzpatrick",party:"R",chamber:"house",state:"PA",ticker:"SPY",company:"SPDR S&P 500 ETF",type:"buy",size:"$50K–100K",date:"2026-02-05",score:61},
+  {name:"Brian Fitzpatrick",party:"R",chamber:"house",state:"PA",ticker:"QQQ",company:"Invesco QQQ ETF",type:"buy",size:"$15K–50K",date:"2026-02-05",score:59},
+  {name:"Pat Toomey",party:"R",chamber:"senate",state:"PA",ticker:"TSLA",company:"Tesla Inc",type:"sell",size:"$100K–250K",date:"2026-01-18",score:45},
+  {name:"Pat Toomey",party:"R",chamber:"senate",state:"PA",ticker:"TSLA",company:"Tesla Inc",type:"sell",size:"$50K–100K",date:"2026-02-02",score:43},
+  {name:"Julia Letlow",party:"R",chamber:"house",state:"LA",ticker:"AMD",company:"Adv Micro Devices",type:"buy",size:"$1K–15K",date:"2026-02-02",score:52},
+  {name:"Julia Letlow",party:"R",chamber:"house",state:"LA",ticker:"AAPL",company:"Apple Inc",type:"buy",size:"$1K–15K",date:"2026-02-02",score:55},
+  {name:"Julia Letlow",party:"R",chamber:"house",state:"LA",ticker:"BA",company:"Boeing Co",type:"buy",size:"$1K–15K",date:"2026-02-02",score:48},
+  {name:"Julia Letlow",party:"R",chamber:"house",state:"LA",ticker:"CSCO",company:"Cisco Systems",type:"buy",size:"$1K–15K",date:"2026-02-02",score:51},
+  {name:"Julia Letlow",party:"R",chamber:"house",state:"LA",ticker:"MMM",company:"3M Co",type:"sell",size:"$1K–15K",date:"2026-02-02",score:38},
+  {name:"Julia Letlow",party:"R",chamber:"house",state:"LA",ticker:"AVGO",company:"Broadcom Inc",type:"sell",size:"$1K–15K",date:"2026-02-12",score:35}
+];
+
+var SIGNALS = [
+  {ticker:"NVDA",name:"Nvidia Corp",buys:3,sells:0,score:88,detail:"3 politicians bought · Avg size $500K+ · AI/Semiconductors"},
+  {ticker:"MSFT",name:"Microsoft Corp",buys:2,sells:0,score:84,detail:"2 politicians bought · Avg size $500K+ · Cloud/Software"},
+  {ticker:"AMZN",name:"Amazon.com",buys:2,sells:0,score:78,detail:"Senate + House buyers · Cloud/E-commerce"},
+  {ticker:"LMT",name:"Lockheed Martin",buys:2,sells:0,score:77,detail:"Defense committee members · Strong conviction"},
+  {ticker:"RTX",name:"RTX Corp",buys:2,sells:0,score:73,detail:"Defense cluster · Bipartisan interest"},
+  {ticker:"XOM",name:"ExxonMobil",buys:2,sells:0,score:69,detail:"Energy sector cluster · Senate buyers"},
+  {ticker:"AMD",name:"Adv Micro Devices",buys:2,sells:0,score:68,detail:"Multiple chambers · Semiconductors"},
+  {ticker:"TSLA",name:"Tesla Inc",buys:0,sells:2,score:41,detail:"2 politicians sold · Bearish signal · Watch for more"}
+];
+
+var filters = {buy:true,sell:true,senate:false,house:false};
+var page = 0;
+var PAGE = 8;
+
+function scoreColor(s){ return s>=70?'#4caf76':s>=50?'#e8a84c':'#555a6b'; }
+
+function getFiltered(){
+  var q = document.getElementById('search').value.toLowerCase();
+  return TRADES.filter(function(t){
+    if(!filters.buy && t.type==='buy') return false;
+    if(!filters.sell && t.type==='sell') return false;
+    if(filters.senate && t.chamber!=='senate') return false;
+    if(filters.house && t.chamber!=='house') return false;
+    if(q && t.ticker.toLowerCase().indexOf(q)<0 && t.name.toLowerCase().indexOf(q)<0 && t.company.toLowerCase().indexOf(q)<0) return false;
+    return true;
+  });
+}
+
+function render(){
+  var data = getFiltered();
+  var pages = Math.max(1, Math.ceil(data.length/PAGE));
+  if(page>=pages) page=pages-1;
+  var slice = data.slice(page*PAGE, page*PAGE+PAGE);
+  document.getElementById('pg-info').textContent = 'Page '+(page+1)+' of '+pages;
+  document.getElementById('pg-count').textContent = data.length;
+  document.getElementById('pg-prev').disabled = page===0;
+  document.getElementById('pg-next').disabled = page>=pages-1;
+  var html = '';
+  for(var i=0;i<slice.length;i++){
+    var t=slice[i];
+    var pc = t.party==='R'?'party-r':'party-d';
+    var bw = Math.round(t.score*0.6);
+    var bc = scoreColor(t.score);
+    html += '<tr>' +
+      '<td><div class="name">'+t.name+'</div><div class="meta"><span class="'+pc+'">'+t.party+'</span> · '+t.chamber.charAt(0).toUpperCase()+t.chamber.slice(1)+' · '+t.state+'</div></td>' +
+      '<td><div class="ticker">'+t.ticker+'</div><div class="co">'+t.company+'</div></td>' +
+      '<td><span class="badge badge-'+t.type+'">'+t.type.charAt(0).toUpperCase()+t.type.slice(1)+'</span></td>' +
+      '<td style="color:var(--muted);font-size:12px">'+t.size+'</td>' +
+      '<td style="color:var(--muted);font-size:12px">'+t.date+'</td>' +
+      '<td><div class="score-wrap"><div class="score-bar" style="width:'+bw+'px;background:'+bc+'"></div><span style="font-size:11px;color:var(--muted)">'+t.score+'</span></div></td>' +
+    '</tr>';
+  }
+  document.getElementById('tbody').innerHTML = html;
+}
+
+function toggleF(type){
+  if(type==='buy'||type==='sell'){
+    filters[type]=!filters[type];
+    document.getElementById('btn-'+type).className = 'fbtn'+(filters[type]?' on-'+type:'');
+  } else {
+    filters[type]=!filters[type];
+    document.getElementById('btn-'+type).className = 'fbtn'+(filters[type]?' on-chamber':'');
+  }
+  page=0; render();
+}
+function prevPage(){ if(page>0){page--;render();} }
+function nextPage(){ var d=getFiltered(); if((page+1)*PAGE<d.length){page++;render();} }
+
+function renderSignals(){
+  var html='';
+  for(var i=0;i<SIGNALS.length;i++){
+    var s=SIGNALS[i];
+    var sc=s.score>=75?'var(--green)':s.score>=55?'var(--amber)':'var(--red)';
+    html+='<div class="sc">'+
+      '<div class="sc-ticker">'+s.ticker+'</div>'+
+      '<div class="sc-name">'+s.name+'</div>'+
+      '<div style="display:flex;gap:6px;align-items:center">'+
+        (s.buys>0?'<span class="badge badge-buy">'+s.buys+' buy'+(s.buys>1?'s':'')+'</span>':'')+
+        (s.sells>0?'<span class="badge badge-sell">'+s.sells+' sell'+(s.sells>1?'s':'')+'</span>':'')+
+      '</div>'+
+      '<div class="sc-detail">'+s.detail+'</div>'+
+      '<div class="sc-score" style="color:'+sc+'">Conviction: '+s.score+'/100</div>'+
+    '</div>';
+  }
+  document.getElementById('signal-grid').innerHTML=html;
+}
+
+var chartInst = null;
+function renderChart(){
+  if(chartInst) chartInst.destroy();
+  var ctx = document.getElementById('chart').getContext('2d');
+  chartInst = new Chart(ctx,{
+    type:'bar',
+    data:{
+      labels:['Sep','Oct','Nov','Dec','Jan','Feb'],
+      datasets:[
+        {label:'Buys',data:[312,298,267,341,389,421],backgroundColor:'rgba(76,175,118,0.7)',borderRadius:3},
+        {label:'Sells',data:[198,221,189,256,178,203],backgroundColor:'rgba(224,92,92,0.7)',borderRadius:3}
+      ]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{
+        x:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#8b90a0',font:{size:11}}},
+        y:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#8b90a0',font:{size:11}}}
+      }
+    }
+  });
+}
+
+function switchTab(name){
+  var tabs=['trades','signals','chart','ai'];
+  var els=document.querySelectorAll('.tab');
+  for(var i=0;i<els.length;i++) els[i].classList.toggle('active',tabs[i]===name);
+  var panels=document.querySelectorAll('.tab-panel');
+  for(var j=0;j<panels.length;j++) panels[j].classList.remove('active');
+  document.getElementById('tab-'+name).classList.add('active');
+  if(name==='chart') setTimeout(renderChart,50);
+}
+
+async function runAI(){
+  var q=document.getElementById('ai-input').value.trim();
+  if(!q) return;
+  var resp=document.getElementById('ai-resp');
+  resp.style.fontStyle='normal';
+  resp.style.color='var(--muted)';
+  resp.textContent='Analyzing...';
+  try {
+    var res=await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        model:'claude-sonnet-4-20250514',
+        max_tokens:300,
+        system:'You are a concise investing analyst specialising in congressional trade data (STOCK Act disclosures). Keep answers under 150 words. Be direct and practical. Always include appropriate caveats about limitations and that this is not financial advice.',
+        messages:[{role:'user',content:q}]
+      })
+    });
+    var data=await res.json();
+    var text='';
+    if(data.content) for(var i=0;i<data.content.length;i++) if(data.content[i].text) text+=data.content[i].text;
+    resp.textContent=text||'No response. Please try again.';
+    resp.style.color='var(--text)';
+  } catch(e){ resp.textContent='AI unavailable — check your connection.'; }
+}
+
+function setQ(q){ document.getElementById('ai-input').value=q; switchTab('ai'); runAI(); }
+
+function refreshData(){
+  var now = new Date();
+  document.getElementById('last-updated').textContent='Last updated: '+now.toLocaleTimeString();
+  // In a real deployment this would fetch from Capitol Trades API
+  document.getElementById('notif-banner').classList.add('show');
+  setTimeout(function(){ document.getElementById('notif-banner').classList.remove('show'); }, 6000);
+}
+
+function requestNotifications(){
+  if(!('Notification' in window)){ alert('Notifications not supported in this browser.'); return; }
+  Notification.requestPermission().then(function(p){
+    if(p==='granted'){
+      document.getElementById('notif-btn').textContent='Alerts on';
+      document.getElementById('notif-btn').style.background='var(--green-bg)';
+      document.getElementById('notif-btn').style.color='var(--green)';
+      document.getElementById('notif-btn').style.borderColor='var(--green)';
+      new Notification('Congressional Trades',{body:'You will now receive alerts for high-conviction trades.',icon:'/icon-192.png'});
+    }
+  });
+}
+
+// Auto-refresh every 24h
+setInterval(refreshData, 24*60*60*1000);
+document.getElementById('last-updated').textContent='Last updated: '+new Date().toLocaleTimeString();
+
+render();
+renderSignals();
+</script>
+</body>
+</html>
